@@ -1,0 +1,275 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="mr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TIC Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+
+<body class="p-4 md:p-8">
+    <div class="max-w-7xl mx-auto">
+        <!-- Messages -->
+        {% if messages %}
+        <div class="fixed top-4 right-4 z-[100] space-y-2">
+            {% for message in messages %}
+            <div class="glass px-6 py-3 rounded-xl shadow-2xl border-l-4 {% if message.tags == 'success' %}border-green-500{% else %}border-red-500{% endif %} animate-bounce">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-10">
+            <div>
+                <h1 class="text-4xl font-bold gradient-text">TIC DASHBOARD</h1>
+                <p class="text-slate-400 mt-2">
+                    {% if user.is_superuser %}
+                    <span class="text-blue-400 font-bold">ADMIN VIEW</span> (All Project Controls)
+                    {% else %}
+                    <span class="text-green-400 font-bold">COORDINATOR VIEW</span> (My Assigned Tasks)
+                    {% endif %}
+                </p>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button onclick="document.getElementById('notif-panel').classList.toggle('active')" class="glass p-2 rounded-full hover:bg-white/10 relative">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                    <span class="absolute top-0 right-0 h-2 w-2 bg-red-500 rounded-full"></span>
+                </button>
+                <span class="glass px-4 py-2 rounded-full text-sm font-medium">WELCOME TO TIC, {{ user.username }}!</span>
+                {% if user.is_superuser %}
+                <button onclick="toggleModal('add-task-modal')"
+                    class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-sm transition-all shadow-lg shadow-blue-500/20">+
+                    New Task</button>
+                <a href="/admin/"
+                    class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-xl text-sm transition-all border border-white/10">Admin
+                    Panel</a>
+                {% endif %}
+                <a href="{% url 'logout' %}"
+                    class="bg-red-500/20 text-red-400 px-4 py-2 rounded-xl text-sm hover:bg-red-500/40 transition-all">Logout</a>
+            </div>
+        </header>
+
+        <!-- Stats Section & Pie Chart Area -->
+        <div class="flex flex-col lg:flex-row gap-8 mb-10">
+            <!-- Stats -->
+            <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="glass p-6 rounded-2xl">
+                    <p class="text-slate-400 text-sm mb-1">TOTAL TASK</p>
+                    <h3 class="text-3xl font-bold">{{ total_tasks }}</h3>
+                </div>
+                <div class="glass p-6 rounded-2xl border-l-4 border-green-500">
+                    <p class="text-slate-400 text-sm mb-1">COMPLETED</p>
+                    <h3 class="text-3xl font-bold text-green-400">{{ completed_tasks }}</h3>
+                </div>
+                <div class="glass p-6 rounded-2xl border-l-4 border-blue-500">
+                    <p class="text-slate-400 text-sm mb-1">ONGOING</p>
+                    <h3 class="text-3xl font-bold text-blue-400">{{ ongoing_tasks }}</h3>
+                </div>
+                <div class="glass p-6 rounded-2xl border-l-4 border-orange-500">
+                    <p class="text-slate-400 text-sm mb-1">PENDING</p>
+                    <h3 class="text-3xl font-bold text-orange-400">{{ pending_tasks }}</h3>
+                </div>
+            </div>
+
+            <!-- Detailed Visual Analytics (Pie Chart) -->
+            <div class="lg:w-1/3 glass p-6 rounded-2xl flex flex-col items-center justify-center">
+                <h3 class="text-lg font-semibold mb-4">Project Progress📊</h3>
+                <div class="w-full max-w-[250px]">
+                    <canvas id="progressChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Task Table -->
+        <div class="glass rounded-2xl overflow-hidden">
+            <div class="p-6 border-b border-white/10">
+                <h2 class="text-xl font-semibold">TASK LIST</h2>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-white/5 text-slate-400 text-sm uppercase">
+                        <tr>
+                            <th class="p-4 font-semibold">TASK NAME </th>
+                            <th class="p-4 font-semibold">WHOM??</th>
+                            <th class="p-4 font-semibold">PROGRESS </th>
+                            <th class="p-4 font-semibold">DEADLINE</th>
+                            <th class="p-4 font-semibold">STATUS </th>
+                            <th class="p-4 font-semibold text-right">ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+                        {% for task in tasks %}
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="p-4 font-medium">{{ task.title }}</td>
+                            <td class="p-4">{{ task.assigned_to.username }}</td>
+                            <td class="p-4">
+                                <div class="w-full bg-slate-700 rounded-full h-2">
+                                    <div class="bg-blue-500 h-2 rounded-full" style="width: {{ task.progress }}%"></div>
+                                </div>
+                                <span class="text-xs text-slate-400 mt-1">{{ task.progress }}%</span>
+                            </td>
+                            <td class="p-4 text-sm">{{ task.deadline|date:"d M, Y" }}</td>
+                            <td class="p-4">
+                                <span class="px-3 py-1 rounded-full text-xs font-semibold
+                                    {% if task.status == 'Completed' %} bg-green-500/20 text-green-400
+                                    {% elif task.status == 'Ongoing' %} bg-blue-500/20 text-blue-400
+                                    {% elif task.status == 'Overdue' %} bg-red-500/20 text-red-400
+                                    {% else %} bg-orange-500/20 text-orange-400 {% endif %}">
+                                    {{ task.status }}
+                                </span>
+                            </td>
+                            <td class="p-4 text-right">
+                                <div class="flex justify-end space-x-2">
+                                    {% if not user.is_superuser %}
+                                    <button onclick="openProgressModal('{{ task.id }}', '{{ task.progress }}')" class="hover:text-blue-400 transition-all">Update</button>
+                                    {% endif %}
+                                    
+                                    {% if user.is_superuser %}
+                                    <a href="{% url 'delete_task' task.id %}" onclick="return confirm('ALL TASK SHOULD BE COMPLETED BEFORE DEADLINE.')" class="bg-red-500/20 text-red-400 p-2 rounded-lg hover:bg-red-500/40 transition-all">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="p-8 text-center text-slate-500">NO RECENT TASK ALLOCATED.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    {% if user.is_superuser %}
+    <div id="add-task-modal" class="modal">
+        <div class="glass p-8 rounded-3xl modal-content shadow-2xl">
+            <h2 class="text-2xl font-bold mb-6 gradient-text">ADD NEW TASK</h2>
+            <form method="POST">
+                {% csrf_token %}
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">Task Title</label>
+                        <input type="text" name="title" required class="w-full bg-slate-800/50 border border-white/10 rounded-xl px-4 py-2 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">Description</label>
+                        <textarea name="description" rows="3" class="w-full bg-slate-800/50 border border-white/10 rounded-xl px-4 py-2 focus:outline-none focus:border-blue-500"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">Assign To</label>
+                        <select name="assigned_to" class="w-full bg-slate-800/50 border border-white/10 rounded-xl px-4 py-2 focus:outline-none focus:border-blue-500">
+                            {% for u in users %}
+                            <option value="{{ u.id }}">{{ u.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">Deadline</label>
+                        <input type="datetime-local" name="deadline" required class="w-full bg-slate-800/50 border border-white/10 rounded-xl px-4 py-2 focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+                <div class="mt-8 flex space-x-3">
+                    <button type="button" onclick="toggleModal('add-task-modal')" class="flex-1 bg-slate-700 py-3 rounded-xl hover:bg-slate-600 transition-all">Cancel</button>
+                    <button type="submit" class="flex-1 bg-blue-600 py-3 rounded-xl hover:bg-blue-500 transition-all font-bold">Create Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if not user.is_superuser %}
+    <div id="progress-modal" class="modal">
+        <div class="glass p-8 rounded-3xl modal-content shadow-2xl">
+            <h2 class="text-2xl font-bold mb-6 gradient-text">UPDATE PROGRESS</h2>
+            <form id="progress-form" method="POST">
+                {% csrf_token %}
+                <div class="space-y-6">
+                    <input type="range" name="progress" id="progress-range" min="0" max="100" class="w-full accent-blue-500">
+                    <p class="text-center text-2xl font-bold"><span id="progress-value">0</span>%</p>
+                </div>
+                <div class="mt-8 flex space-x-3">
+                    <button type="button" onclick="toggleModal('progress-modal')" class="flex-1 bg-slate-700 py-3 rounded-xl hover:bg-slate-600 transition-all">Cancel</button>
+                    <button type="submit" class="flex-1 bg-blue-600 py-3 rounded-xl hover:bg-blue-500 transition-all font-bold">Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Notifications Panel -->
+    <div id="notif-panel" class="glass notif-panel p-4 rounded-2xl shadow-2xl border border-white/10">
+        <h3 class="text-sm font-bold mb-4 border-b border-white/5 pb-2">Notifications</h3>
+        <div class="space-y-3">
+            <div class="text-xs p-3 bg-white/5 rounded-xl">
+                <p class="text-blue-400 font-bold">New Policy</p>
+                <p class="text-slate-400 mt-1">COMPLETE ALL THE TASK BEFORE DEADLINE.</p>
+            </div>
+            <div class="text-xs p-3 bg-white/5 rounded-xl">
+                <p class="text-green-400 font-bold">System Update</p>
+                <p class="text-slate-400 mt-1">NOW YOU CAN UPDATE YOUR PROGRESS FROM DASHBOARD.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Bot -->
+    <div class="help-bot-btn" onclick="document.getElementById('help-chat').classList.toggle('active')">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
+    </div>
+
+    <div id="help-chat" class="glass help-chat p-6 rounded-[2rem] shadow-2xl border border-white/10">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="font-bold gradient-text">TIC ASSISTANT</h3>
+            <button onclick="document.getElementById('help-chat').classList.toggle('active')" class="text-slate-400">&times;</button>
+        </div>
+        <div class="flex-1 overflow-y-auto space-y-4 mb-4 text-sm text-slate-300">
+            <p class="bg-blue-600/20 p-3 rounded-2xl rounded-tl-none">HELLO!! HOW I CAN HELP YOU? 😊</p>
+            <p class="bg-slate-700/40 p-3 rounded-2xl rounded-tr-none ml-8">CHANGE YOUR PASSWORD?</p>
+            <p class="bg-blue-600/20 p-3 rounded-2xl rounded-tl-none">PLEASE CONTACT TO ADMIN OR CLICK ON 'Forgot Password'.</p>
+        </div>
+        <div class="relative">
+            <input type="text" placeholder="Type a message..." class="w-full bg-slate-800/50 border border-white/10 rounded-xl px-4 py-2 text-sm focus:outline-none">
+            <button class="absolute right-2 top-2 text-blue-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" /></svg>
+            </button>
+        </div>
+    </div>
+    
+    <script>
+        function toggleModal(id) {
+            document.getElementById(id).classList.toggle('active');
+        }
+
+        function openProgressModal(taskId, currentProgress) {
+            const form = document.getElementById('progress-form');
+            form.action = `/task/update/${taskId}/`;
+            document.getElementById('progress-range').value = currentProgress;
+            document.getElementById('progress-value').innerText = currentProgress;
+            toggleModal('progress-modal');
+        }
+
+        document.getElementById('progress-range')?.addEventListener('input', (e) => {
+            document.getElementById('progress-value').innerText = e.target.value;
+        });
+
+        // Hide messages after 4 seconds
+        setTimeout(() => {
+            document.querySelectorAll('.fixed.top-4 > div').forEach(el => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 500);
+            });
+        }, 4000);
+    </script>
+    <script src="{% static 'js/dashboard.js' %}"></script>
+</body>
+
+</html>

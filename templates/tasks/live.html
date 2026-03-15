@@ -1,0 +1,93 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="mr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LIVE PROJECT MONITOR</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/live.css' %}">
+</head>
+
+<body class="p-6 md:p-10">
+    <div class="max-w-screen-2xl mx-auto">
+        <!-- Live Header -->
+        <header class="flex justify-between items-center mb-12 border-b border-white/5 pb-8">
+            <div>
+                <div class="flex items-center space-x-3 mb-2">
+                    <span class="relative flex h-3 w-3">
+                        <span
+                            class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+                    </span>
+                    <span class="text-red-500 font-bold tracking-widest text-xs uppercase">Live Connection Active</span>
+                </div>
+                <h1 class="text-5xl font-extrabold gradient-text">PROJECT STATUS MONITOR</h1>
+                <p class="text-slate-500 mt-2 text-lg">Here Is Real-time Performance Analytics</p>
+            </div>
+            <div class="text-right glass p-4 rounded-2xl">
+                <p class="text-slate-400 text-sm">Last Update Checked</p>
+                <p id="timer" class="text-2xl font-mono text-white">Just Now</p>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 xl:grid-cols-4 gap-8 flex-1 min-h-0 mb-6">
+            <!-- Left Side: Stats -->
+            <div class="xl:col-span-1 space-y-6">
+                <!-- Total Tasks -->
+                <div class="glass p-8 rounded-3xl text-center">
+                    <p class="text-slate-400 text-sm uppercase tracking-wider mb-2">Total Managed Tasks</p>
+                    <h3 id="total-tasks" class="text-6xl font-black text-white">{{ total_tasks }}</h3>
+                </div>
+                <!-- Completion Rate -->
+                <div class="glass p-8 rounded-3xl text-center border-b-8 border-green-500/50">
+                    <p class="text-slate-400 text-sm uppercase tracking-wider mb-2">Completion Rate</p>
+                    <h3 id="completed-tasks" class="text-6xl font-black text-green-400">{{ completed_tasks }}</h3>
+                </div>
+                <!-- Pending Tasks (Active Waitlist) -->
+                <div class="glass p-8 rounded-3xl text-center border-b-8 border-orange-500/50">
+                    <p class="text-slate-400 text-sm uppercase tracking-wider mb-2">Active Waitlist</p>
+                    <h3 id="pending-tasks" class="text-6xl font-black text-orange-400">{{ pending_tasks }}</h3>
+                </div>
+            </div>
+
+            <!-- Middle: Chart Section -->
+            <div
+                class="xl:col-span-2 glass p-10 rounded-[3rem] flex flex-col items-center justify-center relative overflow-hidden">
+                <div class="absolute inset-0 bg-blue-500/5 blur-[120px] pointer-events-none"></div>
+                <h3 class="text-2xl font-bold mb-10 relative z-10">Overall Efficiency Data</h3>
+                <div class="w-full max-w-[400px] relative z-10">
+                    <canvas id="liveProgressChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Right: Critical Updates -->
+            <div class="xl:col-span-1 glass p-8 rounded-3xl overflow-hidden">
+                <h3 class="text-xl font-bold mb-6 border-b border-white/10 pb-4">Recent Milestones</h3>
+                <div class="space-y-6">
+                    {% for task in tasks|slice:":5" %}
+                    <div class="flex items-start space-x-4 border-l-2 border-white/10 pl-4 py-1">
+                        <div>
+                            <p class="text-white font-semibold">{{ task.title }}</p>
+                            <p class="text-slate-500 text-xs">{{ task.assigned_to.username }} • {{ task.progress }}%</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="live-chart-data" 
+         data-completed="{{ completed_tasks|default:0 }}" 
+         data-ongoing="{{ ongoing_tasks|default:0 }}" 
+         data-pending="{{ pending_tasks|default:0 }}" 
+         data-overdue="{{ overdue_tasks|default:0 }}" 
+         style="display: none;"></div>
+    <script src="{% static 'js/live.js' %}"></script>
+</body>
+
+</html>
